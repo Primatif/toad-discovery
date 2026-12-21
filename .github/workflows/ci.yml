@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ci:
+    # The check main's protection requires. This crate's path dependencies point
+    # at sibling crates, so it is checked inside the Toad hub, in place of the
+    # hub's own copy of it.
+    name: CI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the hub
+        uses: actions/checkout@v4
+        with:
+          repository: Primatif/Primatif_Toad
+          ref: dev
+          submodules: recursive
+
+      - name: Check out this crate
+        uses: actions/checkout@v4
+        with:
+          path: _crate
+
+      - name: Put this crate in the hub
+        run: |
+          rm -rf crates/toad-discovery
+          mv _crate crates/toad-discovery
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt -p toad-discovery -- --check
+
+      - name: Run clippy
+        # Same flags as the hub's CI.
+        run: cargo clippy -p toad-discovery -- -D warnings -A clippy::unnecessary_sort_by
+
+      - name: Build
+        run: cargo build -p toad-discovery --verbose
+
+      - name: Run tests
+        run: cargo test -p toad-discovery --verbose
